@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 node_modules/
 dist/
+*.ogg
+*.m4a
+*.wav
