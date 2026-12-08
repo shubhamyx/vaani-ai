@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import Dashboard from "./pages/Dashboard";
+import Demo from "./pages/Demo";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 
@@ -17,6 +18,7 @@ export default function App() {
             {/* Everything inside here needs a logged-in user */}
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/dashboard/demo" element={<Demo />} />
             </Route>
 
             {/* Landing page comes in Phase 2; until then, send everyone to the dashboard */}

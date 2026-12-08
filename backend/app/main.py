@@ -86,11 +86,13 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
 
     me = Participant(ws=ws, role=role, lang=lang, name=name or role.title())
     room.participants[me.id] = me
-    await ws.send_json({"type": "welcome", "you": me.public(), "room": room_id})
-    await room.send_presence()
-
-    provider = ws.app.state.provider
     try:
+        # Everything after joining is inside try, so `finally` always removes us,
+        # even if the client vanishes before we can say welcome.
+        await ws.send_json({"type": "welcome", "you": me.public(), "room": room_id})
+        await room.send_presence()
+
+        provider = ws.app.state.provider
         while True:
             audio = await ws.receive_bytes()  # one push-to-talk clip per message
             if len(audio) > MAX_CLIP_BYTES:
