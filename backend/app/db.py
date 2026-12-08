@@ -1,7 +1,3 @@
-"""
-Database setup: one engine (connection pool) for the whole app,
-and a session per request.
-"""
 from collections.abc import AsyncIterator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine

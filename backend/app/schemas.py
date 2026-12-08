@@ -37,3 +37,21 @@ class UserOut(BaseModel):
     role: str
     email_verified: bool
     org: OrgOut
+
+class ApiKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class ApiKeyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    prefix: str
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class ApiKeyCreated(ApiKeyOut):
+    key: str  # the full key, only ever returned by the create endpoint 

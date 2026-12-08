@@ -1,19 +1,19 @@
-from fastapi import Depends
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.routers import auth
-from app.db import engine, get_session
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
+from app.db import engine, get_session
 from app.languages import LANGUAGES, is_supported
 from app.pipeline import handle_clip
 from app.providers import SarvamError, SarvamProvider
 from app.rooms import Participant, RoomManager
+from app.routers import auth, keys
+from app.ws_auth import AuthError, authenticate
 
 MAX_CLIP_BYTES = 2 * 1024 * 1024  # 2 MB, far more than 30 s of speech
 
@@ -22,11 +22,10 @@ rooms = RoomManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Runs once at startup: one provider (one HTTP connection pool) for everyone.
+    # Startup: one provider (one HTTP connection pool) shared by everyone.
     app.state.provider = SarvamProvider(config.SARVAM_API_KEY)
     yield
-    # Runs once at shutdown.
-    await app.state.provider.close()
+    # Shutdown: close outside connections cleanly.
     await app.state.provider.close()
     await engine.dispose()
 
@@ -40,7 +39,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 app.include_router(auth.router)
+app.include_router(keys.router)
+
 
 @app.get("/api/health")
 async def health(session: AsyncSession = Depends(get_session)):
@@ -49,6 +51,7 @@ async def health(session: AsyncSession = Depends(get_session)):
             "translate": config.TRANSLATE_MODEL, "mode": config.TRANSLATE_MODE,
             "tts": config.TTS_MODEL}
 
+
 @app.get("/api/languages")
 async def languages():
     return LANGUAGES
@@ -56,15 +59,26 @@ async def languages():
 
 @app.websocket("/ws/{room_id}")
 async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
-                      lang: str = "en-IN", name: str = ""):
+                      lang: str = "en-IN", name: str = "",
+                      api_key: str | None = None, token: str | None = None):
     await ws.accept()
+
+    # Servers should send the key in the x-api-key header (query strings end up in logs).
+    # Browsers can't set WebSocket headers, so the dashboard passes ?token=<jwt>.
+    try:
+        caller = await authenticate(api_key or ws.headers.get("x-api-key"), token)
+    except AuthError as e:
+        await ws.send_json({"type": "error", "message": str(e)})
+        await ws.close(code=4401)
+        return
 
     if not is_supported(lang):
         await ws.send_json({"type": "error", "message": f"Unsupported language: {lang}"})
         await ws.close()
         return
 
-    room = rooms.get_or_create(room_id)
+    # Namespace rooms per company: org A's "ABCD" is not org B's "ABCD".
+    room = rooms.get_or_create(f"{caller.org_id}:{room_id}")
     if room.is_full():
         await ws.send_json({"type": "error", "message": "Room is full (max 2 people)."})
         await ws.close()
