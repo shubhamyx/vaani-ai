@@ -1,7 +1,8 @@
-"""
-FastAPI entry point. Run from backend/:
-    uvicorn app.main:app --reload
-"""
+from fastapi import Depends
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import engine, get_session
 from contextlib import asynccontextmanager
 
 import httpx
@@ -26,6 +27,8 @@ async def lifespan(app: FastAPI):
     yield
     # Runs once at shutdown.
     await app.state.provider.close()
+    await app.state.provider.close()
+    await engine.dispose()
 
 
 app = FastAPI(title="Vaani AI", lifespan=lifespan)
@@ -40,10 +43,11 @@ app.add_middleware(
 
 
 @app.get("/api/health")
-async def health():
-    return {"status": "ok", "stt": config.STT_MODEL, "translate": config.TRANSLATE_MODEL,
-            "mode": config.TRANSLATE_MODE, "tts": config.TTS_MODEL}
-
+async def health(session: AsyncSession = Depends(get_session)):
+    db_ok = (await session.execute(text("SELECT 1"))).scalar() == 1
+    return {"status": "ok", "db": db_ok, "stt": config.STT_MODEL,
+            "translate": config.TRANSLATE_MODEL, "mode": config.TRANSLATE_MODE,
+            "tts": config.TTS_MODEL}
 
 @app.get("/api/languages")
 async def languages():
