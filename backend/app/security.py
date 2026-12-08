@@ -1,11 +1,14 @@
 import uuid
 from datetime import datetime, timedelta, timezone
-
+import hashlib
+import secrets
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
 from app import config
+API_KEY_PREFIX = "vk_live_"
+
 
 if not config.JWT_SECRET:
     raise RuntimeError("JWT_SECRET is missing. Check backend/.env")
@@ -52,3 +55,12 @@ def decode_access_token(token: str) -> uuid.UUID | None:
         return uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+def generate_api_key() -> tuple[str, str, str]:
+    """Returns (full_key, display_prefix, sha256_hash). Show full_key once, store the other two."""
+    full_key = API_KEY_PREFIX + secrets.token_urlsafe(32)
+    return full_key, full_key[:16], hash_api_key(full_key)
+
+
+def hash_api_key(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()

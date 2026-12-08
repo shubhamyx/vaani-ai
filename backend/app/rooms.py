@@ -1,9 +1,11 @@
+import asyncio
 import uuid
 from dataclasses import dataclass, field
 
 from fastapi import WebSocket
 
 MAX_PARTICIPANTS = 2
+SEND_TIMEOUT_S = 5
 
 
 @dataclass
@@ -33,9 +35,10 @@ class Room:
     async def broadcast(self, message: dict) -> None:
         for p in list(self.participants.values()):
             try:
-                await p.ws.send_json(message)
+                # Time limit so one half-dead connection can't block everyone else.
+                await asyncio.wait_for(p.ws.send_json(message), timeout=SEND_TIMEOUT_S)
             except Exception:
-                pass  # socket already closed; disconnect handler cleans up
+                pass  # socket closed or stuck; its own handler cleans up
 
     async def send_presence(self) -> None:
         """Tell everyone in the room who is currently here."""
@@ -58,4 +61,3 @@ class RoomManager:
         room.participants.pop(participant.id, None)
         if not room.participants:
             self._rooms.pop(room.id, None)  # delete empty rooms
-            

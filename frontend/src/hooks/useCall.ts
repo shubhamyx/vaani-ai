@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tokenStore } from "../lib/api";
 import type { ChatItem, JoinInfo, Person, ServerMessage } from "../lib/types";
 
 let nextId = 0;
@@ -38,56 +39,71 @@ export function useCall(join: JoinInfo) {
   }, []);
 
   useEffect(() => {
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    const qs = new URLSearchParams({ role: join.role, lang: join.lang, name: join.name });
-    const ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(join.room)}?${qs}`);
-    wsRef.current = ws;
+    let ws: WebSocket | null = null;
 
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => {
-      setConnected(false);
-      setClosed(true);
-    };
-    ws.onmessage = (event) => {
-      const msg = JSON.parse(event.data) as ServerMessage;
-      switch (msg.type) {
-        case "welcome":
-          setMe(msg.you);
-          break;
-        case "presence":
-          setPeople(msg.participants);
-          break;
-        case "processing":
-          setBusy(true);
-          break;
-        case "error":
-          setBusy(false);
-          setError(msg.message);
-          break;
-        case "said":
-          setBusy(false);
-          setChat((c) => [
-            ...c,
-            { id: newId(), mine: true, main: msg.original, sub: msg.translations[0]?.text ?? "", timings: msg.timings },
-          ]);
-          break;
-        case "heard": {
-          const url = wavUrlFromBase64(msg.audio_b64);
-          setChat((c) => [
-            ...c,
-            { id: newId(), mine: false, main: msg.translated, sub: msg.original, audioUrl: url, timings: msg.timings },
-          ]);
-          enqueuePlay(url); // auto-play what the other person said
-          break;
+    // StrictMode (dev only) mounts, unmounts and re-mounts instantly.
+    // Connecting one tick later means the throwaway first mount is cancelled
+    // before it opens a socket, so no ghost connection is left on the server.
+    const timer = window.setTimeout(() => {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const qs = new URLSearchParams({
+        role: join.role,
+        lang: join.lang,
+        name: join.name,
+        token: tokenStore.get() ?? "",
+      });
+      ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(join.room)}?${qs}`);
+      wsRef.current = ws;
+
+      ws.onopen = () => setConnected(true);
+      ws.onclose = () => {
+        setConnected(false);
+        setClosed(true);
+        setBusy(false);
+      };
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data) as ServerMessage;
+        switch (msg.type) {
+          case "welcome":
+            setMe(msg.you);
+            break;
+          case "presence":
+            setPeople(msg.participants);
+            break;
+          case "processing":
+            setBusy(true);
+            break;
+          case "error":
+            setBusy(false);
+            setError(msg.message);
+            break;
+          case "said":
+            setBusy(false);
+            setChat((c) => [
+              ...c,
+              { id: newId(), mine: true, main: msg.original, sub: msg.translations[0]?.text ?? "", timings: msg.timings },
+            ]);
+            break;
+          case "heard": {
+            const url = wavUrlFromBase64(msg.audio_b64);
+            setChat((c) => [
+              ...c,
+              { id: newId(), mine: false, main: msg.translated, sub: msg.original, audioUrl: url, timings: msg.timings },
+            ]);
+            enqueuePlay(url);
+            break;
+          }
         }
-      }
-    };
+      };
+    }, 0);
 
     return () => {
-      // Remove handlers first so a deliberate close doesn't show "disconnected".
-      ws.onclose = null;
-      ws.onmessage = null;
-      ws.close();
+      window.clearTimeout(timer); // cancels the connect if it hasn't happened yet
+      if (ws) {
+        ws.onclose = null;
+        ws.onmessage = null;
+        ws.close();
+      }
     };
   }, [join, enqueuePlay]);
 
@@ -101,7 +117,7 @@ export function useCall(join: JoinInfo) {
   const sendClip = useCallback((clip: Blob) => {
     const ws = wsRef.current;
     if (ws?.readyState === WebSocket.OPEN) {
-      ws.send(clip); // sent as a binary frame, which the server reads with receive_bytes()
+      ws.send(clip);
       setBusy(true);
     }
   }, []);

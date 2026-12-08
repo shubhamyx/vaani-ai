@@ -46,7 +46,7 @@ export function CallScreen({ join, languages, onLeave }: Props) {
   useEffect(() => release, [release]);
 
   const copyInvite = async () => {
-    await navigator.clipboard.writeText(`${location.origin}/?room=${join.room}`);
+    await navigator.clipboard.writeText(`${location.origin}/dashboard/demo?room=${join.room}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -115,7 +115,7 @@ export function CallScreen({ join, languages, onLeave }: Props) {
                 <button type="button" onClick={() => call.replay(m.audioUrl!)} className="hover:text-stone-700">
                   ▶ replay
                 </button>
-              )}
+              )}                                
             </div>
           </div>
         ))}
