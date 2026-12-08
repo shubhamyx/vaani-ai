@@ -1,7 +1,7 @@
 from fastapi import Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.routers import auth
 from app.db import engine, get_session
 from contextlib import asynccontextmanager
 
@@ -40,7 +40,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
+app.include_router(auth.router)
 
 @app.get("/api/health")
 async def health(session: AsyncSession = Depends(get_session)):
