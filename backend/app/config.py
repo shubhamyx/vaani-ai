@@ -11,3 +11,6 @@ TRANSLATE_MODE = os.getenv("TRANSLATE_MODE", "modern-colloquial")
 TTS_MODEL = os.getenv("TTS_MODEL", "bulbul:v3")
 TTS_SPEAKER = os.getenv("TTS_SPEAKER", "").strip() or None
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))  # 24 hours
+TRIAL_DAYS = int(os.getenv("TRIAL_DAYS", "7"))  # 7 days
