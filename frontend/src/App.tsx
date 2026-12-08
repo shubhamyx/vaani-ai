@@ -1,26 +1,29 @@
-import { useEffect, useState } from "react";
-import { CallScreen } from "./components/CallScreen";
-import { JoinScreen } from "./components/JoinScreen";
-import type { JoinInfo } from "./lib/types";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { AuthProvider } from "./auth/AuthContext";
+import { ProtectedRoute } from "./auth/ProtectedRoute";
+import Dashboard from "./pages/Dashboard";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 
 export default function App() {
-  const [languages, setLanguages] = useState<Record<string, string>>({});
-  const [join, setJoin] = useState<JoinInfo | null>(null);
-
-  useEffect(() => {
-    fetch("/api/languages")
-      .then((r) => r.json())
-      .then(setLanguages)
-      .catch(() => setLanguages({}));
-  }, []);
-
   return (
-    <div className="min-h-dvh bg-stone-50 text-stone-900 antialiased">
-      {join ? (
-        <CallScreen join={join} languages={languages} onLeave={() => setJoin(null)} />
-      ) : (
-        <JoinScreen languages={languages} onJoin={setJoin} />
-      )}
-    </div>
+    <AuthProvider>
+      <BrowserRouter>
+        <div className="min-h-dvh bg-stone-50 text-stone-900 antialiased">
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+
+            {/* Everything inside here needs a logged-in user */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+            </Route>
+
+            {/* Landing page comes in Phase 2; until then, send everyone to the dashboard */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </div>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

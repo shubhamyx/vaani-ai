@@ -54,3 +54,27 @@ export interface JoinInfo {
   lang: string;
   name: string;
 }
+
+export interface Org {
+  id: string;
+  name: string;
+  plan: string;
+  trial_ends_at: string | null;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  role: string;
+  email_verified: boolean;
+  org: Org;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
