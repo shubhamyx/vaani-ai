@@ -1,0 +1,32 @@
+[
+  {
+    "id": "t1",
+    "who": "Customer",
+    "fromLang": "hi-IN",
+    "toLang": "kn-IN",
+    "original": "भैया, मैं गेट के पास खड़ा हूँ।",
+    "translated": "ನಾನು gate ಹತ್ರ ನಿಂತಿರ್ತಿದ್ದೀನಿ brother.",
+    "originalAudio": "/demo/t1-original.wav",
+    "translatedAudio": "/demo/t1-translated.wav"
+  },
+  {
+    "id": "t2",
+    "who": "Rider",
+    "fromLang": "kn-IN",
+    "toLang": "hi-IN",
+    "original": "ಬೇಗ ಬನ್ನಿ.",
+    "translated": "Please जल्दी आ जाइए।",
+    "originalAudio": "/demo/t2-original.wav",
+    "translatedAudio": "/demo/t2-translated.wav"
+  },
+  {
+    "id": "t3",
+    "who": "Customer",
+    "fromLang": "hi-IN",
+    "toLang": "kn-IN",
+    "original": "दो मिनट, लिफ्ट में हूँ।",
+    "translated": "Two minutes, ನಾನು elevator-ನಲ್ಲಿ ಇದ್ದೀನಿ.",
+    "originalAudio": "/demo/t3-original.wav",
+    "translatedAudio": "/demo/t3-translated.wav"
+  }
+]

@@ -7,3 +7,4 @@ dist/
 *.ogg
 *.m4a
 *.wav
+!frontend/public/demo/*.wav
