@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/AuthContext";
 const LINKS = [
   { href: "#how", label: "How it works" },
   { href: "#demo", label: "Demo" },
+  { href:"#developers" , label: "Developers"},
   { href: "#pricing", label: "Pricing" },
 ];
 
