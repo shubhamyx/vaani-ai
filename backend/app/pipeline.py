@@ -2,9 +2,11 @@ import asyncio
 import base64
 import time
 
+from app.audio import wav_seconds
 from app.languages import is_supported
 from app.providers import SpeechProvider
 from app.rooms import Participant, Room
+from app.usage import record_usage
 
 SEND_TIMEOUT_S = 5  # never wait longer than this on one listener's connection
 
@@ -42,10 +44,7 @@ async def handle_clip(provider: SpeechProvider, room: Room, speaker: Participant
         timings["tts_ms"] = _ms(t)
         timings["total_ms"] = sum(v for k, v in timings.items() if k != "total_ms")
 
-        # 4. Send to the listener. JSON can't carry raw bytes, so base64-encode.
-        #    wait_for: a half-dead connection (nobody reading) would otherwise make
-        #    send_json wait forever. If it fails or times out, skip that listener;
-        #    one broken socket must never freeze or crash the speaker.
+        # 4. Send to the listener, with a time limit (see the half-dead socket bug).
         try:
             await asyncio.wait_for(
                 listener.ws.send_json({
@@ -61,10 +60,22 @@ async def handle_clip(provider: SpeechProvider, room: Room, speaker: Participant
                 timeout=SEND_TIMEOUT_S,
             )
         except Exception:
-            continue
+            continue  # not delivered -> not billed
+
+        # 5. Delivered: record it. Billed to the speaker's org and key.
+        await record_usage(
+            org_id=speaker.org_id,
+            api_key_id=speaker.api_key_id,
+            audio_seconds=wav_seconds(wav),
+            chars_translated=len(transcript.text),
+            chars_spoken=len(translated),
+            source_lang=source_lang,
+            target_lang=listener.lang,
+            latency_ms=timings["total_ms"],
+        )
         translations.append({"lang": listener.lang, "text": translated})
 
-    # 5. Confirm to the speaker what was heard and what was sent
+    # 6. Confirm to the speaker what was heard and what was sent
     await speaker.ws.send_json({
         "type": "said",
         "original": transcript.text,
