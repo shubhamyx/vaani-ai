@@ -2,23 +2,23 @@ import { Link } from "react-router";
 import { useAuth } from "../../auth/AuthContext";
 
 const LINKS = [
-  { href: "#how", label: "How it works" },
-  { href: "#demo", label: "Demo" },
-  { href: "#pricing", label: "Pricing" },
+  { to: "/#how", label: "How it works" },
+  { to: "/#demo", label: "Demo" },
+  { to: "/#developers", label: "Developers" },
+  { to: "/#pricing", label: "Pricing" },
 ];
 
 export function Nav() {
   const { user } = useAuth();
 
   return (
-    // sticky + backdrop-blur: stays on top while scrolling, content blurs behind it
     <header className="sticky top-0 z-20 border-b border-stone-200/70 bg-stone-50/80 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link to="/" className="text-lg font-semibold tracking-tight">Vaani</Link>
 
         <div className="hidden items-center gap-8 text-sm text-stone-600 md:flex">
           {LINKS.map((l) => (
-            <a key={l.href} href={l.href} className="transition hover:text-stone-900">{l.label}</a>
+            <Link key={l.to} to={l.to} className="transition hover:text-stone-900">{l.label}</Link>
           ))}
         </div>
 
