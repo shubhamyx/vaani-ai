@@ -1,51 +1,118 @@
 import asyncio
 import json
+import time
 from pathlib import Path
 
 from app import config
 from app.providers import SarvamProvider
 
-OUT = Path(__file__).resolve().parents[2] / "frontend" / "public" / "demo"
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+AUDIO_DIR = FRONTEND / "public" / "demo"
+DATA_FILE = FRONTEND / "src" / "data" / "demo.ts"
 
-# The script of the demo call. Only the source lines are written by us;
-# every translation is produced by the pipeline.
-TURNS = [
-    {"id": "t1", "who": "Customer", "text": "भैया, मैं गेट के पास खड़ा हूँ।", "src": "hi-IN", "dst": "kn-IN"},
-    {"id": "t2", "who": "Rider", "text": "ಬೇಗ ಬನ್ನಿ.", "src": "kn-IN", "dst": "hi-IN"},
-    {"id": "t3", "who": "Customer", "text": "दो मिनट, लिफ्ट में हूँ।", "src": "hi-IN", "dst": "kn-IN"},
+# Only these source lines are written by us. Every transcript and
+# translation shown on the site comes out of the pipeline.
+SCENARIOS = [
+    {
+        "id": "bike-taxi",
+        "label": "Bike taxi",
+        "rider": {"name": "Ravi", "lang": "kn-IN"},
+        "customer": {"name": "Ananya", "lang": "hi-IN"},
+        "turns": [
+            {"speaker": "rider", "text": "ನಾನು ಗೇಟ್ ಹತ್ರ ಇದೀನಿ, ಬೇಗ ಬನ್ನಿ."},
+            {"speaker": "customer", "text": "भैया, दो मिनट, लिफ्ट में हूँ।"},
+            {"speaker": "rider", "text": "ಸರಿ, ಕಾಯ್ತೀನಿ."},
+        ],
+    },
+    {
+        "id": "food",
+        "label": "Food delivery",
+        "rider": {"name": "Murugan", "lang": "ta-IN"},
+        "customer": {"name": "Rahul", "lang": "en-IN"},
+        "turns": [
+            {"speaker": "rider", "text": "சார், நான் உங்க பில்டிங் கீழ நிக்கிறேன்."},
+            {"speaker": "customer", "text": "Please hand it to the security guard at the gate."},
+            {"speaker": "rider", "text": "சரி சார், கொடுத்துடறேன்."},
+        ],
+    },
+    {
+        "id": "parcel",
+        "label": "Parcel",
+        "rider": {"name": "Srinivas", "lang": "te-IN"},
+        "customer": {"name": "Meera", "lang": "hi-IN"},
+        "turns": [
+            {"speaker": "rider", "text": "మేడం, మీ పార్సెల్ వచ్చింది. ఇంట్లో ఉన్నారా?"},
+            {"speaker": "customer", "text": "नहीं, बाहर हूँ। पड़ोस में दे दीजिए।"},
+            {"speaker": "rider", "text": "సరే మేడం, పక్క ఇంట్లో ఇస్తాను."},
+        ],
+    },
 ]
 
 
+def ms_since(start: float) -> int:
+    return int((time.perf_counter() - start) * 1000)
+
+
+async def build_turn(provider: SarvamProvider, sid: str, n: int, line: dict, scenario: dict) -> dict:
+    speaker = scenario[line["speaker"]]
+    listener = scenario["customer" if line["speaker"] == "rider" else "rider"]
+    src, dst = speaker["lang"], listener["lang"]
+
+    original_wav = await provider.synthesize(line["text"], src)  # the caller's (generated) voice
+
+    t = time.perf_counter()
+    transcript = await provider.transcribe(original_wav, "line.wav")
+    stt_ms = ms_since(t)
+    heard = transcript.text or line["text"]
+
+    t = time.perf_counter()
+    translated = await provider.translate(heard, src, dst)
+    translate_ms = ms_since(t)
+
+    t = time.perf_counter()
+    translated_wav = await provider.synthesize(translated, dst)
+    tts_ms = ms_since(t)
+
+    folder = AUDIO_DIR / sid
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{n}-original.wav").write_bytes(original_wav)
+    (folder / f"{n}-translated.wav").write_bytes(translated_wav)
+
+    total_ms = stt_ms + translate_ms + tts_ms
+    print(f"  {sid}/{n}: {heard}  ->  {translated}   ({total_ms} ms)")
+
+    return {
+        "speaker": line["speaker"],
+        "original": heard,
+        "translated": translated,
+        "fromLang": src,
+        "toLang": dst,
+        "originalAudio": f"/demo/{sid}/{n}-original.wav",
+        "translatedAudio": f"/demo/{sid}/{n}-translated.wav",
+        "timings": {"stt_ms": stt_ms, "translate_ms": translate_ms, "tts_ms": tts_ms, "total_ms": total_ms},
+    }
+
+
 async def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
     provider = SarvamProvider(config.SARVAM_API_KEY)
-    manifest = []
+    out = []
     try:
-        for t in TURNS:
-            original_wav = await provider.synthesize(t["text"], t["src"])
-            translated = await provider.translate(t["text"], t["src"], t["dst"])
-            translated_wav = await provider.synthesize(translated, t["dst"])
-
-            (OUT / f"{t['id']}-original.wav").write_bytes(original_wav)
-            (OUT / f"{t['id']}-translated.wav").write_bytes(translated_wav)
-
-            manifest.append({
-                "id": t["id"],
-                "who": t["who"],
-                "fromLang": t["src"],
-                "toLang": t["dst"],
-                "original": t["text"],
-                "translated": translated,
-                "originalAudio": f"/demo/{t['id']}-original.wav",
-                "translatedAudio": f"/demo/{t['id']}-translated.wav",
-            })
-            print(f"{t['id']}: {t['text']}  ->  {translated}")
-
-        # ensure_ascii=False keeps Hindi/Kannada readable in the file
-        (OUT / "demo.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"Wrote {len(manifest)} turns to {OUT}")
+        for s in SCENARIOS:
+            print(s["label"])
+            turns = [await build_turn(provider, s["id"], n, line, s) for n, line in enumerate(s["turns"], start=1)]
+            out.append({"id": s["id"], "label": s["label"], "rider": s["rider"],
+                        "customer": s["customer"], "turns": turns})
     finally:
         await provider.close()
+
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+    DATA_FILE.write_text(
+        "// AUTO-GENERATED by backend/scripts/make_demo.py. Do not edit by hand; rerun the script.\n"
+        'import type { DemoScenario } from "./demoTypes";\n\n'
+        f"export const DEMO: DemoScenario[] = {json.dumps(out, ensure_ascii=False, indent=2)};\n",
+        encoding="utf-8",
+    )
+    print(f"Wrote {DATA_FILE}")
 
 
 if __name__ == "__main__":

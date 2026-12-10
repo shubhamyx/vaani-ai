@@ -1,24 +1,20 @@
 import { Link } from "react-router";
+import { DEMO } from "../../data/demo";
+import { LANG_NAME } from "../../data/demoTypes";
 
-/** Real outputs from our own pipeline during testing, not invented copy. */
-const CALL = [
-  {
-    who: "Customer",
-    lang: "हिन्दी",
-    said: "भैया, मैं गेट के पास खड़ा हूँ।",
-    heardLang: "ಕನ್ನಡ",
-    heard: "ನಾನು gate ಹತ್ರ ನಿಂತಿರ್ತೀನಿ.",
-    side: "left" as const,
-  },
-  {
-    who: "Rider",
-    lang: "ಕನ್ನಡ",
-    said: "ಬೇಗ ಬನ್ನಿ.",
-    heardLang: "हिन्दी",
-    heard: "जल्दी आओ ना।",
-    side: "right" as const,
-  },
-];
+const first = DEMO[0];
+// First two turns of the first demo scenario: real pipeline output, same as the demo below.
+const CALL = first
+  ? first.turns.slice(0, 2).map((t) => ({
+      who: t.speaker === "rider" ? "Rider" : "Customer",
+      lang: LANG_NAME[t.fromLang] ?? t.fromLang,
+      said: t.original,
+      heardLang: LANG_NAME[t.toLang] ?? t.toLang,
+      heard: t.translated,
+      side: t.speaker === "rider" ? ("left" as const) : ("right" as const),
+    }))
+  : [];
+const perTurn = first ? (first.turns[0].timings.total_ms / 1000).toFixed(1) : "3";
 
 function ConversationMock() {
   return (
@@ -28,12 +24,12 @@ function ConversationMock() {
           <span className="size-2 animate-pulse rounded-full bg-red-500" />
           Live call · Order #4821
         </span>
-        <span>~3 s per turn</span>
+        <span>{perTurn} s per turn</span>
       </div>
 
       <div className="mt-6 space-y-5">
         {CALL.map((m) => (
-          <div key={m.who} className={`flex flex-col ${m.side === "right" ? "items-end" : "items-start"}`}>
+          <div key={m.who + m.said} className={`flex flex-col ${m.side === "right" ? "items-end" : "items-start"}`}>
             <span className="mb-1.5 text-xs text-stone-400">{m.who} speaks {m.lang}</span>
             <div className={`max-w-[85%] rounded-3xl px-4 py-3 ${
               m.side === "right"
@@ -57,14 +53,14 @@ function ConversationMock() {
 
 export function Hero() {
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-14 md:grid-cols-2 md:pt-24">
+    <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-14 md:grid-cols-2 md:pt-20">
       <div>
         <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-stone-600 ring-1 ring-stone-200">
           <span className="size-1.5 rounded-full bg-emerald-500" />
           Hindi · English · Kannada · Tamil · Telugu
         </p>
 
-        <h1 className="mt-6 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+        <h1 className="mt-6 text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
           The rider speaks Kannada.
           <br />
           <span className="text-stone-400">The customer hears Hindi.</span>
