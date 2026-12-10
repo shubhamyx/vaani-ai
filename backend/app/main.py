@@ -84,7 +84,8 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
         await ws.close()
         return
 
-    me = Participant(ws=ws, role=role, lang=lang, name=name or role.title())
+    me = Participant(ws=ws, role=role, lang=lang, name=name or role.title(),
+                    org_id=caller.org_id, api_key_id=caller.api_key_id)
     room.participants[me.id] = me
     try:
         # Everything after joining is inside try, so `finally` always removes us,

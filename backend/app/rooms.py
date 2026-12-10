@@ -14,12 +14,13 @@ class Participant:
     role: str   # "driver" or "customer"
     lang: str   # e.g. "kn-IN"
     name: str
+    org_id: uuid.UUID             # the company this call belongs to
+    api_key_id: uuid.UUID | None  # None for dashboard demo calls
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
 
     def public(self) -> dict:
-        """Info that's safe to send to the other person (no socket object)."""
+        """Info that's safe to send to the other person (no socket, no billing ids)."""
         return {"id": self.id, "role": self.role, "lang": self.lang, "name": self.name}
-
 
 @dataclass
 class Room:

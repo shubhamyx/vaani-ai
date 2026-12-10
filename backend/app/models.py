@@ -57,13 +57,16 @@ class ApiKey(Base):
 
 
 class UsageEvent(Base):
-    """One translated turn. Billing = sum of these per month."""
+    """One delivered translation. Billing = sum of audio_seconds per month."""
     __tablename__ = "usage_events"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # auto-increment; this table gets big
     org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     api_key_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_keys.id", ondelete="SET NULL"))
-    audio_seconds: Mapped[float] = mapped_column(Float)
+    audio_seconds: Mapped[float] = mapped_column(Float)         # translated speech delivered (billable)
     chars_translated: Mapped[int] = mapped_column(Integer, default=0)
     chars_spoken: Mapped[int] = mapped_column(Integer, default=0)
+    source_lang: Mapped[str] = mapped_column(String(10))       # e.g. "kn-IN"
+    target_lang: Mapped[str] = mapped_column(String(10))       # e.g. "hi-IN"
+    latency_ms: Mapped[int] = mapped_column(Integer)           # STT + translate + TTS
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
