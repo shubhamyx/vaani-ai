@@ -78,3 +78,12 @@ export interface ApiKey {
   last_used_at: string | null;
   revoked_at: string | null;
 }
+
+export interface UsageSummary {
+  days: number;
+  month_minutes: number;
+  totals: { minutes: number; turns: number; p50_latency_ms: number | null; p95_latency_ms: number | null };
+  by_day: { day: string; minutes: number; turns: number }[];
+  by_pair: { source_lang: string; target_lang: string; minutes: number; turns: number }[];
+  by_key: { key_id: string | null; name: string; prefix: string | null; minutes: number; turns: number }[];
+}
