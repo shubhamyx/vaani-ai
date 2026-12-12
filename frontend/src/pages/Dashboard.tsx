@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { ApiKeysCard } from "../components/ApiKeysCard";
+import { UsageCard } from "../components/UsageCard";
 
 function daysLeft(iso: string | null): number {
   if (!iso) return 0;
@@ -59,6 +60,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-6 space-y-6">
+        <UsageCard/>
         <ApiKeysCard />
 
         <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">

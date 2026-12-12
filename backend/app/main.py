@@ -12,7 +12,7 @@ from app.languages import LANGUAGES, is_supported
 from app.pipeline import handle_clip
 from app.providers import SarvamError, SarvamProvider
 from app.rooms import Participant, RoomManager
-from app.routers import auth, keys
+from app.routers import auth, keys,usage
 from app.ws_auth import AuthError, authenticate
 
 MAX_CLIP_BYTES = 2 * 1024 * 1024  # 2 MB, far more than 30 s of speech
@@ -42,6 +42,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(keys.router)
+app.include_router(usage.router)
 
 
 @app.get("/api/health")

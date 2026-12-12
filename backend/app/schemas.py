@@ -1,5 +1,7 @@
 import uuid
 from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
+from datetime import date
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -55,3 +57,41 @@ class ApiKeyOut(BaseModel):
 
 class ApiKeyCreated(ApiKeyOut):
     key: str  # the full key, only ever returned by the create endpoint 
+
+
+
+class UsageTotals(BaseModel):
+    minutes: float
+    turns: int
+    p50_latency_ms: int | None
+    p95_latency_ms: int | None
+
+
+class UsageDay(BaseModel):
+    day: date
+    minutes: float
+    turns: int
+
+
+class UsagePair(BaseModel):
+    source_lang: str
+    target_lang: str
+    minutes: float
+    turns: int
+
+
+class UsageByKey(BaseModel):
+    key_id: uuid.UUID | None  # None = dashboard demo calls
+    name: str
+    prefix: str | None
+    minutes: float
+    turns: int
+
+
+class UsageSummary(BaseModel):
+    days: int
+    month_minutes: float  # calendar month so far, India time; what billing uses
+    totals: UsageTotals   # for the selected period
+    by_day: list[UsageDay]
+    by_pair: list[UsagePair]
+    by_key: list[UsageByKey]    
