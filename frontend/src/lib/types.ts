@@ -87,3 +87,15 @@ export interface UsageSummary {
   by_pair: { source_lang: string; target_lang: string; minutes: number; turns: number }[];
   by_key: { key_id: string | null; name: string; prefix: string | null; minutes: number; turns: number }[];
 }
+
+export interface Quota {
+  plan: string;
+  plan_name: string;
+  period: "trial" | "month";
+  used_minutes: number;
+  included_minutes: number | null;
+  limit_minutes: number | null;
+  allowed: boolean;
+  reason: string | null;
+  trial_ends_at: string | null;
+}

@@ -10,11 +10,7 @@ log = logging.getLogger(__name__)
 async def record_usage(*, org_id: uuid.UUID, api_key_id: uuid.UUID | None, audio_seconds: float,
                        chars_translated: int, chars_spoken: int, source_lang: str,
                        target_lang: str, latency_ms: int) -> None:
-    """
-    Saves one usage row in its own short session.
-    A failed write is logged, never raised: the person already heard the
-    translation, and a database hiccup must not break a live call.
-    """
+  
     try:
         async with SessionLocal() as session:
             session.add(UsageEvent(

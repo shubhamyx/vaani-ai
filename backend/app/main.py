@@ -14,6 +14,7 @@ from app.providers import SarvamError, SarvamProvider
 from app.rooms import Participant, RoomManager
 from app.routers import auth, keys,usage
 from app.ws_auth import AuthError, authenticate
+from app.plans import check_quota
 
 MAX_CLIP_BYTES = 2 * 1024 * 1024  # 2 MB, far more than 30 s of speech
 
@@ -97,6 +98,11 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
         provider = ws.app.state.provider
         while True:
             audio = await ws.receive_bytes()  # one push-to-talk clip per message
+            quota = await check_quota(me.org_id)
+            if not quota.allowed:
+                await ws.send_json({"type": "error", "message": quota.reason})
+                await ws.close(code=4402)  # 4402: our own "payment required" code
+                return
             if len(audio) > MAX_CLIP_BYTES:
                 await ws.send_json({"type": "error", "message": "Clip too long. Keep it under 30 s."})
                 continue

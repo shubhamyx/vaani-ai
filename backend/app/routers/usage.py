@@ -8,11 +8,10 @@ from app.db import get_session
 from app.deps import get_current_user
 from app.models import ApiKey, UsageEvent, User
 from app.schemas import UsageByKey, UsageDay, UsagePair, UsageSummary, UsageTotals
+from app.plans import IST
 
 router = APIRouter(prefix="/api/usage", tags=["usage"])
 
-# India has no daylight saving, so a fixed +05:30 offset is exact.
-IST = timezone(timedelta(hours=5, minutes=30), "IST")
 
 # Reusable SQL expressions
 MINUTES = func.coalesce(func.sum(UsageEvent.audio_seconds), 0) / 60.0
