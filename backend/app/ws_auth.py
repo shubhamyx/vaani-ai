@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionLocal
-from app.models import ApiKey, Organization, User
+from app.models import ApiKey, User
+from app.plans import get_quota
 from app.security import decode_access_token, hash_api_key
 
 
@@ -18,11 +19,6 @@ class Caller:
 
 class AuthError(Exception):
     pass
-
-
-def _trial_over(org: Organization) -> bool:
-    return (org.plan == "trial" and org.trial_ends_at is not None
-            and org.trial_ends_at < datetime.now(timezone.utc))
 
 
 async def authenticate(api_key: str | None, token: str | None) -> Caller:
@@ -54,6 +50,7 @@ async def authenticate(api_key: str | None, token: str | None) -> Caller:
         else:
             raise AuthError("Missing API key")
 
-        if _trial_over(org):
-            raise AuthError("Your free trial has ended. Choose a plan to continue.")
+        quota = await get_quota(session, org)
+        if not quota.allowed:
+            raise AuthError(quota.reason)
         return caller

@@ -94,4 +94,16 @@ class UsageSummary(BaseModel):
     totals: UsageTotals   # for the selected period
     by_day: list[UsageDay]
     by_pair: list[UsagePair]
-    by_key: list[UsageByKey]    
+    by_key: list[UsageByKey]   
+
+class QuotaOut(BaseModel):
+    plan: str
+    plan_name: str
+    period: str
+    used_minutes: float
+    included_minutes: float | None
+    limit_minutes: float | None
+    allowed: bool
+    reason: str | None
+    trial_ends_at: datetime | None
+         

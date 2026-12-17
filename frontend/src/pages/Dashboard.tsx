@@ -1,12 +1,8 @@
 import { Link } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { ApiKeysCard } from "../components/ApiKeysCard";
+import { PlanCard } from "../components/PlanCard";
 import { UsageCard } from "../components/UsageCard";
-
-function daysLeft(iso: string | null): number {
-  if (!iso) return 0;
-  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
-}
 
 const QUICKSTART = `import asyncio, websockets
 
@@ -23,13 +19,11 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   if (!user) return null;
 
-  const trialDays = daysLeft(user.org.trial_ends_at);
-
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
       <header className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-semibold tracking-tight">Vaani</p>
+          <Link to="/" className="text-sm font-semibold tracking-tight">Vaani</Link>
           <p className="text-sm text-stone-500">{user.org.name}</p>
         </div>
         <div className="flex items-center gap-3 text-sm">
@@ -42,14 +36,7 @@ export default function Dashboard() {
       </header>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {user.org.plan === "trial" && (
-          <div className="rounded-2xl bg-stone-900 px-6 py-5 text-white">
-            <p className="text-sm text-stone-400">Free trial</p>
-            <p className="mt-1 text-2xl font-semibold">
-              {trialDays} {trialDays === 1 ? "day" : "days"} left
-            </p>
-          </div>
-        )}
+        <PlanCard />
         <Link to="/dashboard/demo"
           className="group rounded-2xl bg-white px-6 py-5 ring-1 ring-stone-200 transition hover:ring-stone-400">
           <p className="text-sm text-stone-500">Try it</p>
@@ -60,7 +47,7 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-6 space-y-6">
-        <UsageCard/>
+        <UsageCard />
         <ApiKeysCard />
 
         <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
