@@ -1,8 +1,12 @@
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../auth/AuthContext";
 import { ApiKeysCard } from "../components/ApiKeysCard";
 import { PlanCard } from "../components/PlanCard";
+import { UpgradeCard } from "../components/UpgradeCard";
 import { UsageCard } from "../components/UsageCard";
+import { api } from "../lib/api";
+import type { Quota } from "../lib/types";
 
 const QUICKSTART = `import asyncio, websockets
 
@@ -17,6 +21,17 @@ asyncio.run(main())`;
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
+  const [quota, setQuota] = useState<Quota | null>(null);
+
+  // One quota for the whole page: the plan card and the upgrade card always agree.
+  const loadQuota = useCallback(() => {
+    api<Quota>("/api/billing/quota").then(setQuota).catch(() => setQuota(null));
+  }, []);
+
+  useEffect(() => {
+    loadQuota();
+  }, [loadQuota]);
+
   if (!user) return null;
 
   return (
@@ -36,7 +51,7 @@ export default function Dashboard() {
       </header>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        <PlanCard />
+        <PlanCard quota={quota} />
         <Link to="/dashboard/demo"
           className="group rounded-2xl bg-white px-6 py-5 ring-1 ring-stone-200 transition hover:ring-stone-400">
           <p className="text-sm text-stone-500">Try it</p>
@@ -48,6 +63,7 @@ export default function Dashboard() {
 
       <div className="mt-6 space-y-6">
         <UsageCard />
+        {quota && <UpgradeCard quota={quota} email={user.email} onUpgraded={loadQuota} />}
         <ApiKeysCard />
 
         <section className="rounded-2xl bg-white p-6 ring-1 ring-stone-200">
