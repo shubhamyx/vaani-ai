@@ -70,3 +70,16 @@ class UsageEvent(Base):
     target_lang: Mapped[str] = mapped_column(String(10))       # e.g. "hi-IN"
     latency_ms: Mapped[int] = mapped_column(Integer)           # STT + translate + TTS
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+class Subscription(Base):
+    """A Razorpay subscription. Its status (kept current by webhooks) decides org.plan."""
+    __tablename__ = "subscriptions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    razorpay_subscription_id: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    plan: Mapped[str] = mapped_column(String(30))  # "starter" | "growth"
+    status: Mapped[str] = mapped_column(String(20), default="created")  # created|active|halted|cancelled|completed
+    current_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # end of the paid period
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())    

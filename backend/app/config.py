@@ -15,4 +15,10 @@ JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))  # 24 hours
 TRIAL_DAYS = int(os.getenv("TRIAL_DAYS", "7"))  # 7 days
 TRIAL_MINUTES = float(os.getenv("TRIAL_MINUTES","30"))
-
+RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+RAZORPAY_PLAN_IDS = {
+    "starter": os.getenv("RAZORPAY_PLAN_STARTER", ""),
+    "growth": os.getenv("RAZORPAY_PLAN_GROWTH", ""),
+}

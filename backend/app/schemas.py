@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -106,4 +107,28 @@ class QuotaOut(BaseModel):
     allowed: bool
     reason: str | None
     trial_ends_at: datetime | None
+
+
+class PlanOut(BaseModel):
+    id: str
+    name: str
+    price_inr: int
+    included_minutes: float
+
+
+class SubscribeIn(BaseModel):
+    plan: Literal["starter", "growth"]  # anything else is rejected with 422
+
+
+class SubscribeOut(BaseModel):
+    subscription_id: str
+    key_id: str  # the public Key ID; checkout needs it. Never the secret.
+    plan_name: str
+    price_inr: int
+
+
+class VerifyIn(BaseModel):
+    razorpay_payment_id: str
+    razorpay_subscription_id: str
+    razorpay_signature: str
          
