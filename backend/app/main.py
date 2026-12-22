@@ -10,11 +10,11 @@ from app import config
 from app.db import engine, get_session
 from app.languages import LANGUAGES, is_supported
 from app.pipeline import handle_clip
+from app.plans import check_quota
 from app.providers import SarvamError, SarvamProvider
 from app.rooms import Participant, RoomManager
-from app.routers import auth, keys,usage
+from app.routers import auth, billing, keys, usage
 from app.ws_auth import AuthError, authenticate
-from app.plans import check_quota
 
 MAX_CLIP_BYTES = 2 * 1024 * 1024  # 2 MB, far more than 30 s of speech
 
@@ -44,6 +44,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(keys.router)
 app.include_router(usage.router)
+app.include_router(billing.router)
 
 
 @app.get("/api/health")
@@ -67,6 +68,7 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
 
     # Servers should send the key in the x-api-key header (query strings end up in logs).
     # Browsers can't set WebSocket headers, so the dashboard passes ?token=<jwt>.
+    # authenticate() also checks the plan has minutes left.
     try:
         caller = await authenticate(api_key or ws.headers.get("x-api-key"), token)
     except AuthError as e:
@@ -87,7 +89,7 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
         return
 
     me = Participant(ws=ws, role=role, lang=lang, name=name or role.title(),
-                    org_id=caller.org_id, api_key_id=caller.api_key_id)
+                     org_id=caller.org_id, api_key_id=caller.api_key_id)
     room.participants[me.id] = me
     try:
         # Everything after joining is inside try, so `finally` always removes us,
@@ -98,11 +100,14 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
         provider = ws.app.state.provider
         while True:
             audio = await ws.receive_bytes()  # one push-to-talk clip per message
+
+            # Stop at the next turn once the plan's limit is reached.
             quota = await check_quota(me.org_id)
             if not quota.allowed:
                 await ws.send_json({"type": "error", "message": quota.reason})
                 await ws.close(code=4402)  # 4402: our own "payment required" code
                 return
+
             if len(audio) > MAX_CLIP_BYTES:
                 await ws.send_json({"type": "error", "message": "Clip too long. Keep it under 30 s."})
                 continue

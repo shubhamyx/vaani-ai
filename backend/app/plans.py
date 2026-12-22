@@ -9,20 +9,24 @@ from app import config
 from app.db import SessionLocal
 from app.models import Organization, UsageEvent
 
+# India has no daylight saving, so a fixed +05:30 offset is exact.
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
+
 
 @dataclass(frozen=True)
 class Plan:
     name: str
     included_minutes: float | None  # None = unlimited
     hard_cap_minutes: float | None  # calls stop here; None = never (safety cap)
+    price_inr: int | None = None    # monthly price; None = not sold online
 
 
 PLANS: dict[str, Plan] = {
     "trial": Plan("Free trial", config.TRIAL_MINUTES, config.TRIAL_MINUTES),
-    "starter": Plan("Starter", 1000, 3000),
-    "growth": Plan("Growth", 6000, 18000),
+    "starter": Plan("Starter", 1000, 3000, 1999),
+    "growth": Plan("Growth", 6000, 18000, 9999),
     "enterprise": Plan("Enterprise", None, None),
+    "inactive": Plan("No active plan", 0, 0),  # subscription cancelled, halted or ended
 }
 
 
@@ -60,6 +64,8 @@ async def get_quota(session: AsyncSession, org: Organization) -> Quota:
             limit_minutes=plan.hard_cap_minutes, allowed=allowed, reason=reason,
         )
 
+    if org.plan == "inactive":
+        return result(False, "Your subscription isn't active. Choose a plan to continue.")
     if is_trial and org.trial_ends_at and org.trial_ends_at < datetime.now(timezone.utc):
         return result(False, "Your free trial has ended. Choose a plan to continue.")
     if plan.hard_cap_minutes is not None and used >= plan.hard_cap_minutes:
