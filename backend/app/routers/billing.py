@@ -35,7 +35,8 @@ async def plans():
 async def subscribe(body: SubscribeIn, user: User = Depends(get_current_user),
                     session: AsyncSession = Depends(get_session)):
     if user.role != "owner":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the account owner can change the plan")
+        if user.org.plan in ("starter", "growth", "enterprise"):
+            raise HTTPException(status.HTTP_409_CONFLICT, "You already have an active plan. Contact us to change it.")
     plan_id = config.RAZORPAY_PLAN_IDS.get(body.plan)
     if not plan_id:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Razorpay plan id for '{body.plan}' is missing in .env")

@@ -1,6 +1,3 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { api } from "../lib/api";
 import type { Quota } from "../lib/types";
 
 function daysLeft(iso: string | null): number {
@@ -8,15 +5,10 @@ function daysLeft(iso: string | null): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
 }
 
-const fmt = (m: number) => (m === 0 ? "0" : m < 1 ? m.toFixed(2) : m < 10 ? m.toFixed(1) : Math.round(m).toLocaleString("en-IN"));
+const fmt = (m: number) =>
+  m === 0 ? "0" : m < 1 ? m.toFixed(2) : m < 10 ? m.toFixed(1) : Math.round(m).toLocaleString("en-IN");
 
-export function PlanCard() {
-  const [q, setQ] = useState<Quota | null>(null);
-
-  useEffect(() => {
-    api<Quota>("/api/billing/quota").then(setQ).catch(() => setQ(null));
-  }, []);
-
+export function PlanCard({ quota: q }: { quota: Quota | null }) {
   if (!q) return <div className="rounded-2xl bg-stone-900 px-6 py-5 text-stone-400">Loading plan…</div>;
 
   const cap = q.included_minutes;
@@ -39,16 +31,16 @@ export function PlanCard() {
         </span>
       </p>
 
-      {cap && (
+      {cap ? (
         <div className="mt-3 h-1.5 rounded-full bg-white/10">
           <div className={`h-1.5 rounded-full ${q.allowed ? "bg-amber-300" : "bg-red-400"}`} style={{ width: `${pct}%` }} />
         </div>
-      )}
+      ) : null}
 
       {!q.allowed && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm">
           <span>{q.reason}</span>
-          <Link to="/#pricing" className="rounded-full bg-white px-3 py-1 font-medium text-stone-900">See plans</Link>
+          <a href="#upgrade" className="rounded-full bg-white px-3 py-1 font-medium text-stone-900">Choose a plan</a>
         </div>
       )}
     </div>
