@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { tokenStore } from "../lib/api";
+import { api } from "../lib/api";
 import type { ChatItem, JoinInfo, Person, ServerMessage } from "../lib/types";
 
 let nextId = 0;
@@ -40,18 +40,19 @@ export function useCall(join: JoinInfo) {
 
   useEffect(() => {
     let ws: WebSocket | null = null;
+    let cancelled = false;
 
     // StrictMode (dev only) mounts, unmounts and re-mounts instantly.
     // Connecting one tick later means the throwaway first mount is cancelled
     // before it opens a socket, so no ghost connection is left on the server.
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
+      // A WebSocket can't refresh an expired session by itself. This call does
+      // it if needed, so the access cookie is fresh when the socket connects.
+      await api("/api/auth/me").catch(() => {});
+      if (cancelled) return;
+
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      const qs = new URLSearchParams({
-        role: join.role,
-        lang: join.lang,
-        name: join.name,
-        token: tokenStore.get() ?? "",
-      });
+      const qs = new URLSearchParams({ role: join.role, lang: join.lang, name: join.name });
       ws = new WebSocket(`${proto}://${location.host}/ws/${encodeURIComponent(join.room)}?${qs}`);
       wsRef.current = ws;
 
@@ -98,7 +99,8 @@ export function useCall(join: JoinInfo) {
     }, 0);
 
     return () => {
-      window.clearTimeout(timer); // cancels the connect if it hasn't happened yet
+      cancelled = true;                // stops a connect that's waiting on /me
+      window.clearTimeout(timer);      // cancels the connect if it hasn't started yet
       if (ws) {
         ws.onclose = null;
         ws.onmessage = null;

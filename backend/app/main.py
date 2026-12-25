@@ -70,7 +70,7 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
     # Browsers can't set WebSocket headers, so the dashboard passes ?token=<jwt>.
     # authenticate() also checks the plan has minutes left.
     try:
-        caller = await authenticate(api_key or ws.headers.get("x-api-key"), token)
+        token = websocket.query_params.get("token") or websocket.cookies.get("access_token")
     except AuthError as e:
         await ws.send_json({"type": "error", "message": str(e)})
         await ws.close(code=4401)
