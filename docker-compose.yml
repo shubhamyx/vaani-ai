@@ -4,16 +4,40 @@ services:
     container_name: vaani-db
     environment:
       POSTGRES_USER: vaani
-      POSTGRES_PASSWORD: vaani_dev_pw   # local dev only; real secrets come later
+      POSTGRES_PASSWORD: vaani_dev_pw   # local dev only; real secrets come with deployment
       POSTGRES_DB: vaani
     ports:
-      - "5433:5432"   # 5433 on your PC to avoid clashing with any installed Postgres
+      - "5433:5432"                     # still reachable from your PC for psql/DBeaver
     volumes:
-      - pgdata:/var/lib/postgresql/data   # data survives container restarts
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vaani -d vaani"]
       interval: 5s
       retries: 5
+
+  backend:
+    build: ./backend
+    container_name: vaani-backend
+    env_file: ./backend/.env            # Sarvam, JWT, Razorpay settings, read at start
+    environment:
+      # Inside Docker, the database is "db:5432", not "localhost:5433".
+      # This overrides the DATABASE_URL line from .env.
+      DATABASE_URL: postgresql+asyncpg://vaani:vaani_dev_pw@db:5432/vaani
+    depends_on:
+      db:
+        condition: service_healthy      # wait until Postgres accepts connections
+    ports:
+      - "8000:8000"                     # handy for curl tests; nginx doesn't need it
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: vaani-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"                       # open http://localhost:8080
+    restart: unless-stopped
 
 volumes:
   pgdata:
