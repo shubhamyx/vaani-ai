@@ -66,11 +66,15 @@ async def call_socket(ws: WebSocket, room_id: str, role: str = "customer",
                       api_key: str | None = None, token: str | None = None):
     await ws.accept()
 
-    # Servers should send the key in the x-api-key header (query strings end up in logs).
-    # Browsers can't set WebSocket headers, so the dashboard passes ?token=<jwt>.
+       # Servers send the key in the x-api-key header (query strings end up in logs).
+    # Browsers can't set WebSocket headers, but they do send cookies, so the
+    # dashboard is authenticated by its httpOnly access_token cookie.
+    # ?token= still works for scripts and old clients.
     # authenticate() also checks the plan has minutes left.
+    api_key = ws.headers.get("x-api-key") or api_key
+    token = token or ws.cookies.get("access_token")
     try:
-        token = websocket.query_params.get("token") or websocket.cookies.get("access_token")
+        caller = await authenticate(api_key, token)
     except AuthError as e:
         await ws.send_json({"type": "error", "message": str(e)})
         await ws.close(code=4401)
