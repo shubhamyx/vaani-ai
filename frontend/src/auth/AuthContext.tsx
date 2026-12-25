@@ -1,14 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { api, tokenStore } from "../lib/api";
+import { api } from "../lib/api";
 import type { User } from "../lib/types";
 
 interface AuthState {
   user: User | null;
-  loading: boolean; // true while we check a saved token on page load
+  loading: boolean; // true while we ask the server who we are on page load
   login: (email: string, password: string) => Promise<void>;
   signup: (companyName: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -16,43 +16,41 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  // Only "loading" if there's a token to check.
-  const [loading, setLoading] = useState(() => tokenStore.get() !== null);
+  // JavaScript can't see httpOnly cookies, so we can't know if we're logged in
+  // without asking. Always start in "loading".
+  const [loading, setLoading] = useState(true);
 
   const loadMe = useCallback(async () => {
     try {
-      setUser(await api<User>("/api/auth/me"));
+      setUser(await api<User>("/api/auth/me")); // refreshes the session itself if needed
     } catch {
-      tokenStore.clear(); // expired or invalid token
       setUser(null);
     }
   }, []);
 
-  // On first load: if a token was saved, find out who it belongs to.
   useEffect(() => {
-    if (tokenStore.get()) loadMe().finally(() => setLoading(false));
+    loadMe().finally(() => setLoading(false));
   }, [loadMe]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const { access_token } = await api<{ access_token: string }>("/api/auth/login", {
-      method: "POST",
-      body: { email, password },
-    });
-    tokenStore.set(access_token);
-    await loadMe();
+    await api("/api/auth/login", { method: "POST", body: { email, password } });
+    await loadMe(); // the server set the cookies; now fetch the user
   }, [loadMe]);
 
   const signup = useCallback(async (companyName: string, email: string, password: string) => {
-    const { access_token } = await api<{ access_token: string }>("/api/auth/signup", {
+    await api("/api/auth/signup", {
       method: "POST",
       body: { company_name: companyName, email, password },
     });
-    tokenStore.set(access_token);
     await loadMe();
   }, [loadMe]);
 
-  const logout = useCallback(() => {
-    tokenStore.clear();
+  const logout = useCallback(async () => {
+    try {
+      await api("/api/auth/logout", { method: "POST" }); // revokes the session server-side
+    } catch {
+      // Even if the server can't be reached, log out locally.
+    }
     setUser(null);
   }, []);
 
