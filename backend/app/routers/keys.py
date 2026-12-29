@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.deps import get_current_user
 from app.models import ApiKey, User
+from app.ratelimit import Limit, enforce
 from app.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyOut
 from app.security import generate_api_key
 
@@ -18,6 +19,8 @@ MAX_ACTIVE_KEYS = 10
 @router.post("", response_model=ApiKeyCreated, status_code=status.HTTP_201_CREATED)
 async def create_key(body: ApiKeyCreate, user: User = Depends(get_current_user),
                      session: AsyncSession = Depends(get_session)):
+    await enforce(f"keys:{user.id}", Limit(10, 3600))  # at most 10 new keys per hour
+
     active = await session.scalars(
         select(ApiKey.id).where(ApiKey.org_id == user.org_id, ApiKey.revoked_at.is_(None))
     )
