@@ -11,6 +11,7 @@ from app.auth_cookies import REFRESH_COOKIE, clear_auth_cookies, set_auth_cookie
 from app.db import get_session
 from app.deps import get_current_user
 from app.models import Organization, User
+from app.ratelimit import Limit, client_ip, enforce, limit_by_ip
 from app.schemas import LoginRequest, SignupRequest, UserOut
 from app.security import burn_time, hash_password, verify_password
 from app.sessions import SessionError, end_session, rotate_session, start_session
@@ -21,7 +22,8 @@ EMAIL_TAKEN = HTTPException(status.HTTP_409_CONFLICT, "An account with this emai
 BAD_LOGIN = HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
 
 
-@router.post("/signup", status_code=status.HTTP_201_CREATED)
+@router.post("/signup", status_code=status.HTTP_201_CREATED,
+             dependencies=[limit_by_ip("signup", Limit(5, 3600))])
 async def signup(body: SignupRequest, response: Response, session: AsyncSession = Depends(get_session)):
     email = body.email.lower()
     if await session.scalar(select(User.id).where(User.email == email)):
@@ -47,8 +49,13 @@ async def signup(body: SignupRequest, response: Response, session: AsyncSession 
     return {"ok": True}  # the tokens travel only in cookies, never in the JSON
 
 
-@router.post("/login")
-async def login(body: LoginRequest, response: Response, session: AsyncSession = Depends(get_session)):
+@router.post("/login", dependencies=[limit_by_ip("login", Limit(20, 60))])
+async def login(body: LoginRequest, request: Request, response: Response,
+                session: AsyncSession = Depends(get_session)):
+    # 5 tries per 15 min for one email from one IP. Keyed by IP + email (not email
+    # alone) so a stranger can't lock a real user out by spamming their email.
+    await enforce(f"login:{client_ip(request)}:{body.email.lower()}", Limit(5, 900))
+
     user = await session.scalar(select(User).where(User.email == body.email.lower()))
     if user is None:
         burn_time(body.password)
@@ -61,7 +68,7 @@ async def login(body: LoginRequest, response: Response, session: AsyncSession = 
     return {"ok": True}
 
 
-@router.post("/refresh")
+@router.post("/refresh", dependencies=[limit_by_ip("refresh", Limit(30, 60))])
 async def refresh(request: Request, session: AsyncSession = Depends(get_session)):
     raw = request.cookies.get(REFRESH_COOKIE)
     try:
