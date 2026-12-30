@@ -14,6 +14,17 @@ services:
       test: ["CMD-SHELL", "pg_isready -U vaani -d vaani"]
       interval: 5s
       retries: 5
+  redis:
+    image: redis:7-alpine
+    container_name: vaani-redis
+    # Rate-limit counters are short-lived: no need to save them to disk.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"                     # for local tools; closed to the outside on the server
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
 
   backend:
     build: ./backend
@@ -23,9 +34,14 @@ services:
       # Inside Docker, the database is "db:5432", not "localhost:5433".
       # This overrides the DATABASE_URL line from .env.
       DATABASE_URL: postgresql+asyncpg://vaani:vaani_dev_pw@db:5432/vaani
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       db:
-        condition: service_healthy      # wait until Postgres accepts connections
+        condition: service_healthy  
+            # wait until Postgres accepts connections
+      redis:
+        condition: service_healthy
+            # wait until Redis accepts connections
     ports:
       - "8000:8000"                     # handy for curl tests; nginx doesn't need it
     restart: unless-stopped
@@ -41,3 +57,4 @@ services:
 
 volumes:
   pgdata:
+  
