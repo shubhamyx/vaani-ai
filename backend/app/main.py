@@ -21,6 +21,7 @@ from app.ratelimit import Limit, client_ip, limiter
 from app.rooms import Participant, RoomManager
 from app.routers import auth, billing, keys, usage
 from app.ws_auth import AuthError, authenticate
+from app.redis_client import redis_client
 
 setup_logging()
 log = logging.getLogger("vaani")
@@ -37,10 +38,18 @@ rooms = RoomManager()
 async def lifespan(app: FastAPI):
     # Startup: one provider (one HTTP connection pool) shared by everyone.
     app.state.provider = SarvamProvider(config.SARVAM_API_KEY)
+    if redis_client is not None:
+        try:
+            await redis_client.ping()
+            log.info("redis connected")
+        except Exception as e:
+            log.warning("redis not reachable at startup", extra={"fields": {"error": repr(e)}})
     log.info("startup")
     yield
     # Shutdown: close outside connections cleanly.
     await app.state.provider.close()
+    if redis_client is not None:
+        await redis_client.aclose()
     await engine.dispose()
     log.info("shutdown")
 
@@ -101,9 +110,15 @@ app.include_router(billing.router)
 @app.get("/api/health")
 async def health(session: AsyncSession = Depends(get_session)):
     db_ok = (await session.execute(text("SELECT 1"))).scalar() == 1
-    return {"status": "ok", "db": db_ok, "stt": config.STT_MODEL,
+    redis_ok = None  # None = not configured
+    if redis_client is not None:
+        try:
+            redis_ok = await redis_client.ping()
+        except Exception:
+            redis_ok = False
+    return {"status": "ok", "db": db_ok, "redis": redis_ok, "stt": config.STT_MODEL,
             "translate": config.TRANSLATE_MODEL, "mode": config.TRANSLATE_MODE,
-            "tts": config.TTS_MODEL}
+            "tts": config.TTS_MODEL}    
 
 
 @app.get("/api/languages")

@@ -54,3 +54,4 @@ async def revoke_key(key_id: uuid.UUID, user: User = Depends(get_current_user),
     if key.revoked_at is None:
         key.revoked_at = datetime.now(timezone.utc)
         await session.commit()
+        

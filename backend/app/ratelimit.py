@@ -1,8 +1,14 @@
+import logging
 import time
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
+from redis.exceptions import RedisError
 from starlette.requests import HTTPConnection
+
+from app.redis_client import redis_client
+
+log = logging.getLogger("vaani.ratelimit")
 
 
 @dataclass(frozen=True)
@@ -18,12 +24,42 @@ def client_ip(conn: HTTPConnection) -> str:
     return conn.headers.get("x-real-ip") or (conn.client.host if conn.client else "unknown")
 
 
+def _window(limit: Limit) -> tuple[int, float]:
+    """Current window number, and when it ends."""
+    now = time.time()
+    window = int(now // limit.seconds)
+    return window, (window + 1) * limit.seconds
+
+
+class RedisRateLimiter:
+    """
+    Fixed-window counter in Redis: one key per (who, limit, window).
+    INCR is atomic, so concurrent requests and multiple backend processes
+    all count correctly. Keys expire by themselves when their window ends.
+    """
+
+    async def hit(self, key: str, limit: Limit) -> int:
+        """Counts one hit. Returns 0 if allowed, else the seconds until the window resets."""
+        window, ends_at = _window(limit)
+        k = f"rl:{key}:{limit.times}/{limit.seconds}:{window}"
+        try:
+            async with redis_client.pipeline(transaction=True) as pipe:
+                pipe.incr(k)
+                pipe.expire(k, limit.seconds + 1, nx=True)  # set the TTL only on the first hit
+                count, _ = await pipe.execute()
+        except RedisError as e:
+            # Fail open: better to briefly lose rate limiting than to lock everyone out.
+            log.warning("rate limiter unavailable, allowing request",
+                        extra={"fields": {"error": repr(e)}})
+            return 0
+
+        if count > limit.times:
+            return max(1, int(ends_at - time.time()))
+        return 0
+
+
 class MemoryRateLimiter:
-    """
-    Fixed-window counter: at most `times` hits per key in each `seconds`-long window.
-    Kept in this process's memory, so it resets on restart and isn't shared between
-    servers. Step 4.4 replaces it with Redis behind the same hit() method.
-    """
+    """Same idea in this process's memory. Used when REDIS_URL is empty (tests, quick local runs)."""
 
     def __init__(self) -> None:
         self._counts: dict[str, int] = {}
@@ -31,30 +67,25 @@ class MemoryRateLimiter:
         self._last_purge = time.time()
 
     async def hit(self, key: str, limit: Limit) -> int:
-        """Counts one hit. Returns 0 if allowed, else the seconds until the window resets."""
-        now = time.time()
-        window = int(now // limit.seconds)
+        window, ends_at = _window(limit)
         k = f"{key}|{limit.times}/{limit.seconds}|{window}"
-
         count = self._counts.get(k, 0) + 1
         self._counts[k] = count
-        self._expires[k] = (window + 1) * limit.seconds
+        self._expires[k] = ends_at
 
+        now = time.time()
         if now - self._last_purge > 60:  # drop finished windows once a minute
-            self._purge(now)
+            for old in [x for x, exp in self._expires.items() if exp <= now]:
+                self._counts.pop(old, None)
+                self._expires.pop(old, None)
+            self._last_purge = now
 
         if count > limit.times:
-            return max(1, int(self._expires[k] - now))
+            return max(1, int(ends_at - now))
         return 0
 
-    def _purge(self, now: float) -> None:
-        for k in [k for k, exp in self._expires.items() if exp <= now]:
-            self._counts.pop(k, None)
-            self._expires.pop(k, None)
-        self._last_purge = now
 
-
-limiter = MemoryRateLimiter()
+limiter = RedisRateLimiter() if redis_client is not None else MemoryRateLimiter()
 
 
 async def enforce(key: str, limit: Limit) -> None:
@@ -75,5 +106,3 @@ def limit_by_ip(name: str, limit: Limit):
         await enforce(f"{name}:{client_ip(request)}", limit)
 
     return Depends(dependency)
-
-    

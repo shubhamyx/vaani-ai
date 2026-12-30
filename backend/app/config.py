@@ -25,3 +25,4 @@ ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
 REFRESH_TOKEN_DAYS = int(os.getenv("REFRESH_TOKEN_DAYS", "30"))
 # Cookies marked Secure are only sent over HTTPS. Off locally (http), on in production.
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+REDIS_URL = os.getenv("REDIS_URL","") 
